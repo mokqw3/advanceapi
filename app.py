@@ -2,10 +2,10 @@ import subprocess
 import sys
 import os
 
-print("🚀 ORACLE-AI v4.1 — RENDER OPTIMIZED BOOTSTRAP")
+print("🚀 ORACLE-AI v4.1 — RENDER OPTIMIZED (TF 2.20.0)")
 
 # ==============================================================================
-# 🧰 PHASE 1: INSTALL PACKAGES (NO --user, TENSORFLOW STANDARD)
+# 🧰 PHASE 1: INSTALL PACKAGES — TF 2.20.0 COMPATIBLE
 # ==============================================================================
 
 def run_cmd(command):
@@ -25,27 +25,27 @@ print("🔄 Upgrading pip...")
 if not run_cmd([sys.executable, "-m", "pip", "install", "--upgrade", "pip", "--no-cache-dir"]):
     print("⚠️ Pip upgrade failed — continuing anyway...")
 
-# ✅ STEP 2: INSTALL PACKAGES — tensorflow (not -cpu), no --user
+# ✅ STEP 2: INSTALL PACKAGES — tensorflow 2.20.0 (supports Python 3.9-3.12)
 PACKAGES = [
     "pandas",
     "numpy",
     "requests",
     "scikit-learn",
     "python-telegram-bot==20.7",
-    "tensorflow==2.15.0",   # ← Standard TensorFlow (works on Render)
-    "keras==2.15.0"
+    "tensorflow==2.20.0",   # ← Updated to 2.20.0 (supports Python 3.12)
+    "keras==2.20.0"         # ← Match Keras version
 ]
 
 for pkg in PACKAGES:
     print(f"📦 Installing {pkg}...")
     if not run_cmd([sys.executable, "-m", "pip", "install", "--no-cache-dir", "--upgrade", pkg]):
         print(f"❌ Failed to install {pkg}.")
-        if pkg.startswith("tensorflow"):
+        if "tensorflow" in pkg or "keras" in pkg:
             # Fallback: try without version pin
-            fallback_pkg = "tensorflow"
-            print(f"🔁 Trying fallback: {fallback_pkg}")
-            if run_cmd([sys.executable, "-m", "pip", "install", "--no-cache-dir", "--upgrade", fallback_pkg]):
-                print(f"✅ Success with {fallback_pkg}")
+            base_pkg = pkg.split("==")[0]
+            print(f"🔁 Trying fallback: {base_pkg}")
+            if run_cmd([sys.executable, "-m", "pip", "install", "--no-cache-dir", "--upgrade", base_pkg]):
+                print(f"✅ Success with {base_pkg}")
                 continue
         print(f"💀 CRITICAL: Could not install {pkg}. Exiting.")
         sys.exit(1)
@@ -160,14 +160,14 @@ CONFIG = {
     "SEQUENCE_LENGTH": 50,
     "PREDICTION_FEATURES": ["size", "color", "parity"],
     "TARGET_FEATURE": "size",
-    "MODEL_VERSION": "4.1-FINAL-PROPHET-RENDER",
-    "MIN_DATA_POINTS": 500,  # Reduced for faster bootstrap
+    "MODEL_VERSION": "4.1-FINAL-PROPHET-RENDER-TF220",
+    "MIN_DATA_POINTS": 500,
     "FETCH_LIMIT_INITIAL": 500,
     "FETCH_LIMIT_REALTIME": 5,
     "RETRAIN_THRESHOLD": 100,
     "MIN_ACCURACY_THRESHOLD": 0.50,
     "CONFIDENCE_THRESHOLD": 0.51,
-    "POLL_INTERVAL": 3,  # Slightly longer to be gentle on API
+    "POLL_INTERVAL": 3,
     "MAX_RETRIES": 3,
     "TIMEOUT": 10,
     "ENABLE_LOGGING": True,
@@ -179,7 +179,7 @@ CONFIG = {
     "MAX_API_FAILURES": 5,
     "VALID_NUMBER_RANGE": (0, 9),
     "MAX_ISSUE_GAP": 3,
-    # TELEGRAM
+    # TELEGRAM — USE ENV VARS
     "TELEGRAM_BOT_TOKEN": os.getenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE"),
     "TELEGRAM_CHANNEL_ID": os.getenv("TELEGRAM_CHANNEL_ID", "YOUR_CHANNEL_ID_HERE"),
     "WIN_STICKER_ID": os.getenv("WIN_STICKER_ID", "CAACAgUAAxkBAAEBknlovkyKBsfuamR30JryZH5B8MyobAACjg8AAg_PgFc259YBd5tjBjYE"),
@@ -411,7 +411,7 @@ def fetch_and_save_data(url, limit=500, filename=CONFIG["CSV_FILENAME"]):
         numbers = []
 
         # ✅ FIXED — "for record in data:"
-        for record in data:  # ← FIXED HERE
+        for record in data:  # ← FIXED: added "data"
             validated = validate_record(record)
             if validated:
                 size, color, parity = analyze_and_categorize(validated["number"])
@@ -624,8 +624,8 @@ class LightningOracleModel:
                 return self.fallback_predict()
 
             valid_records = []
-            # ✅ FIXED — "for record in data:"
-            for record in data:  # ← FIXED HERE
+            # ✅ FIXED — "for record in data"
+            for record in data:  # ← FIXED: added "data"
                 validated = validate_record(record)
                 if validated:
                     size, color, parity = analyze_and_categorize(validated["number"])
@@ -838,6 +838,7 @@ class FinalOracleSystem:
 
         log("🚀 ORACLE-AI v4.1 — FINAL PROPHET STARTED ON RENDER")
         log("🌐 Enhanced headers to prevent API blocking")
+        log(f"🐍 Python {sys.version.split()[0]} | 🧠 TensorFlow {tf.__version__}")
 
         consecutive_errors = 0
 
@@ -921,5 +922,12 @@ class FinalOracleSystem:
 # ==============================================================================
 
 if __name__ == "__main__":
+    # Check Python version
+    import sys
+    if sys.version_info >= (3, 13):
+        print("❌ ERROR: Python 3.13+ is NOT supported by TensorFlow yet.")
+        print("✅ Please use Python 3.9 - 3.12")
+        sys.exit(1)
+
     system = FinalOracleSystem()
     system.run()
